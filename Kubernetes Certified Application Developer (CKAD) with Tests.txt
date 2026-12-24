@@ -1,0 +1,981 @@
+﻿https://www.cncf.io/certification/ckad
+
+
+Certified Kubernetes Application Developer: https://www.cncf.io/certification/ckad/
+
+
+Candidate Handbook: https://www.cncf.io/certification/candidate-handbook
+
+
+Exam Tips: https://docs.linuxfoundation.org/tc-docs/certification/tips-cka-and-ckad
+
+
+
+Get 30% Off Your Certification Enrollment!
+Use code 30KK to get 30% OFF site-wide on any Linux Foundation Certification.
+
+
+If you're preparing for your Kubernetes certification, now's a great time to save! Click this link to get 30% off your enrollment on any certification from the Linux Foundation. After clicking the link and adding your course to cart, make sure to enter the code 30KK at checkout to receive your 30% discount!
+
+
+https://kodekloud.com/pages/community
+
+
+Nodes:
+
+
+kubectl run hello-minikube
+kubectl cluster-info
+kubectl get nodes
+
+
+rkt, containerd -> container runtime interface (CRI) -> Kubernetes
+docker-> dockershim -> Kubernetes
+ctr comes with containerd
+nerdctl provides a Docker-like CLI for containerd
+crictl provides a CLI for CRI-compatible container runtimes
+
+
+If you are not given a pod definition file, you may extract the definition to a file using the below command:
+kubectl get pod <pod-name> -o yaml > pod-definition.yaml
+
+
+kubectl edit pod <pod-name>
+
+
+kubectl create deployment --help
+kubectl create deployment my-dep --image=nginx --replicas=3
+
+
+#Namespace
+mysql.connect("db-service")
+mysql.connect("db-service.dev.svc.cluster.local")
+               resource name, namespace, service, domain)
+when the service is created, a DNS entry is added automatically in this format.
+kubectl get pods --namespace=kube-system
+  apiVersion: v1
+  kind: Namespace
+  metadata:
+    name:dev
+---        
+kubectl get pods --namespace=research
+= kubectl get pods -n=research
+To set the namespace by default, kubectl config set-context $(kubectl config current-context) --namespace=dev
+kubectl get pods --all-namespaces
+= kubectl get pods -A
+---
+  apiVersion: v1
+  kind: ResourceQuota
+  metadata:
+    name:compute-quota
+        namespace: dev
+spec:
+  hard:
+    pods: "10"
+        requests.cpu: "4"
+        requests.memory: 5Gi
+        limits.cpu: "10"
+        limits.memory: 10Gi
+
+
+= = = = = 
+Before we begin, familiarize yourself with the two options that can come in handy while working with the below commands:
+
+
+--dry-run: By default, as soon as the command is run, the resource will be created. If you simply want to test your command, use the --dry-run=client option. This will not create the resource. Instead, tell you whether the resource can be created and if your command is right.
+
+
+-o yaml: This will output the resource definition in YAML format on the screen.
+
+
+
+
+Use the above two in combination along with Linux output redirection to generate a resource definition file quickly, that you can then modify and create resources as required, instead of creating the files from scratch.
+
+
+
+
+
+
+kubectl run nginx --image=nginx --dry-run=client -o yaml > nginx-pod.yaml
+
+
+
+
+
+
+POD
+Create an NGINX Pod
+
+
+kubectl run nginx --image=nginx
+
+
+
+
+
+
+Generate POD Manifest YAML file (-o yaml). Don't create it(--dry-run)
+
+
+kubectl run nginx --image=nginx --dry-run=client -o yaml
+
+
+
+
+
+
+Deployment
+Create a deployment
+
+
+kubectl create deployment --image=nginx nginx
+
+
+
+
+
+
+Generate Deployment YAML file (-o yaml). Don't create it(--dry-run)
+
+
+kubectl create deployment --image=nginx nginx --dry-run -o yaml
+
+
+
+
+
+
+Generate Deployment with 4 Replicas
+
+
+kubectl create deployment nginx --image=nginx --replicas=4
+
+
+
+
+
+
+You can also scale deployment using the kubectl scale command.
+
+
+kubectl scale deployment nginx --replicas=4
+
+
+
+
+
+
+Another way to do this is to save the YAML definition to a file and modify
+
+
+kubectl create deployment nginx --image=nginx --dry-run=client -o yaml > nginx-deployment.yaml
+
+
+
+
+
+
+You can then update the YAML file with the replicas or any other field before creating the deployment.
+
+
+
+
+
+
+Service
+Create a Service named redis-service of type ClusterIP to expose pod redis on port 6379
+
+
+kubectl expose pod redis --port=6379 --name redis-service --dry-run=client -o yaml
+
+
+(This will automatically use the pod's labels as selectors)
+
+
+Or
+
+
+kubectl create service clusterip redis --tcp=6379:6379 --dry-run=client -o yaml (This will not use the pods' labels as selectors; instead it will assume selectors as app=redis. You cannot pass in selectors as an option. So it does not work well if your pod has a different label set. So generate the file and modify the selectors before creating the service)
+
+
+
+
+
+
+Create a Service named nginx of type NodePort to expose pod nginx's port 80 on port 30080 on the nodes:
+
+
+kubectl expose pod nginx --port=80 --name nginx-service --type=NodePort --dry-run=client -o yaml
+
+
+(This will automatically use the pod's labels as selectors, but you cannot specify the node port. You have to generate a definition file and then add the node port in manually before creating the service with the pod.)
+
+
+Or
+
+
+kubectl create service nodeport nginx --tcp=80:80 --node-port=30080 --dry-run=client -o yaml
+
+
+(This will not use the pods' labels as selectors)
+
+
+Both the above commands have their own challenges. While one of it cannot accept a selector the other cannot accept a node port. I would recommend going with the `kubectl expose` command. If you need to specify a node port, generate a definition file using the same command and manually input the nodeport before creating the service.
+
+
+
+
+
+
+Reference:
+
+
+https://kubernetes.io/docs/reference/kubectl/conventions/
+
+
+= = = = = = 
+
+
+kubectl api-resources
+kubectl explain pods
+
+
+kubectl explain pods.spec
+kubectl explain pods --recursive
+
+
+3.Configuration
+Define, build and modify container images
+Dockerfile
+  FROM ubuntu
+  
+  RUN apt-get update
+  RUN apt-get install python
+  
+  RUN pip install flask
+  RUN pip install flask-mysql
+  
+  COPY . /opt/source-code
+  
+  ENTRYPOINT FLASK_APP=/opt/source-code/app.py flask run
+docker build Dockerfile -t hoon/my-custom-app
+docker push hoon/my-custom-app
+45.Commands and Arguments in Docker
+CMD["command","param"]
+CMD["sleep","5"]
+
+
+FROM Ubuntu
+CMD sleep 5
+docker run ubuntu-sleeper sleep 10
+
+
+FROM Ubuntu
+ENTRYPOINT ["sleep"]
+docker run ubuntu-sleeper 10
+
+
+FROM Ubuntu
+ENTRYPOINT ["sleep"]
+CMD ["5"]
+docker run ubuntu-sleeper 10 // overwrite
+
+
+docker run --entrypoint sleep2.0 ubuntu-sleeper 10
+46
+docker run --name ubuntu-sleeper ubuntu-sleeper
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ubuntu-sleeper-pod
+spec:
+  containers:
+    - name: ubuntu-sleeper
+          image: ubuntu-sleeper
+          command: ["sleep2.0"]
+          args: ["10"]
+docker run --name ubuntu-sleeper \ 
+    -- entrypoint sleep2.0
+        ubuntu-sleeper 10
+47
+Edit a POD
+Remember, you CANNOT edit specifications of an existing POD other than the below.
+
+
+spec.containers[*].image
+
+
+spec.initContainers[*].image
+
+
+spec.activeDeadlineSeconds
+
+
+spec.tolerations
+
+
+For example you cannot edit the environment variables, service accounts, resource limits (all of which we will discuss later) of a running pod. But if you really want to, you have 2 options:
+
+
+1. Run the kubectl edit pod <pod name> command.  This will open the pod specification in an editor (vi editor). Then edit the required properties. When you try to save it, you will be denied. This is because you are attempting to edit a field on the pod that is not editable.
+
+
+A copy of the file with your changes is saved in a temporary location as shown above.
+You can then delete the existing pod by running the command:
+kubectl delete pod webapp
+Then create a new pod with your changes using the temporary file
+kubectl create -f /tmp/kubectl-edit-ccvrq.yaml
+
+
+2. The second option is to extract the pod definition in YAML format to a file using the command
+kubectl get pod webapp -o yaml > my-new-pod.yaml
+
+
+Then make the changes to the exported file using an editor (vi editor). Save the changes
+vi my-new-pod.yaml
+Then delete the existing pod
+kubectl delete pod webapp
+Then create a new pod with the edited file
+kubectl create -f my-new-pod.yaml
+
+
+Edit Deployments
+With Deployments you can easily edit any field/property of the POD template. Since the pod template is a child of the deployment specification,  with every change the deployment will automatically delete and create a new pod with the new changes. So if you are asked to edit a property of a POD part of a deployment you may do that simply by running the command
+
+
+kubectl edit deployment my-deployment
+
+
+FROM python:3.6-alpine
+RUN pip install flask
+COPY . /opt/
+EXPOSE 8080
+WORKDIR /opt
+ENTRYPOINT ["python", "app.py"]
+CMD ["--color", "red"]
+
+
+kubectl replace --force -f /tmp/abcd.yaml
+51.ConfigMap
+Imperative = kubectl create configmap app-config \
+               --from-literal=APP_COLOR=blue
+               --from-literal=APP_MODE=prod
+             kubectl create configmap <config-name> \
+               --from-file=<path-to-file>
+Declarative = kubectl create -f
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  APP_COLOR: blue
+  APP_MODE: prod
+-----
+apiVerion: v1
+kind: Pod
+metadata:
+  name: simple-webapp-color
+spec:
+  containers:
+  - name: simple-webapp-color
+    image: simple-webapp-color
+        ports:
+          - containerPort: 8080
+        envFrom:
+          - configMapRef:
+              name: app-config
+-----
+apiVerion: v1
+kind: Pod
+metadata:
+  name: simple-webapp-color
+spec:
+  containers:
+  - env:
+    - name: APP_COLOR
+          valueFrom:
+            configMapKeyRef:
+                  name: webapp-config-map
+                  key: APP-COLOR
+---
+54.Secrets
+kubectl create secret generic app-secret --from-literal=DB_Host=mysql
+kubectl create secret generic app-secret --from-file=app_secret.properties
+---
+apiVerion: v1
+kind: Secret
+metadata:
+  name:app-secret
+data:
+  DB_Host: hash value
+  DB_User: ***
+  DB_Password: ***
+---
+echo -n 'mysql' | base64
+kubectl get secret app-secret -o yaml
+echo -n 'cGFzd3Jk' | base64 --decode
+---
+apiVerion: v1
+kind: Pod
+metadata:
+  name: simple-webapp-color
+spec:
+  containers:
+  - name: simple-webapp-color
+    image: simple-webapp-color
+        envFrom:
+          - secretRef:
+              name: app-secret
+---
+    volumnes:
+        - name: app-secret-volumn
+          secret:
+            secretName: app-secret
+$cat /opt/app-secret-volumns/DB_Password
+kubectl edit pod webapp-pod
+kubectl replace --force -f /tmp/kubectl-edit-123123.yaml
+59.Demo Encrypting Secret Data at Rest
+ETCDCTL_API=3 etcdctl \
+   --cacert=/etc/kubernetes/pki/etcd/ca.crt   \
+   --cert=/etc/kubernetes/pki/etcd/server.crt \
+   --key=/etc/kubernetes/pki/etcd/server.key  \
+   get /registry/secrets/default/secret1 | hexdump -C
+61.Security Context
+ To see process list : ps aux
+
+
+docker run --user=1001 ubuntu sleep 3600
+--
+containers:
+  - name: ubuntu
+    image: ubuntu
+        command: ["sleep", "3600"]
+        securityContext:
+      runAsUser: 1000
+          capabilities:
+            add: ["MAC_ADMIN", "SYS_ADMIN"]
+
+
+kubectl exec ubuntu-sleeper -- whoami
+64.Resource Requirement
+1 Ki (Kibibyte) = 1024 bytes
+1 Mi (Mebibyte) = 1024 x 1024
+1 Gi (Gibibyte) = 
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+spec:
+  limits:
+  - default:
+      cpu: 500m     -- limit
+        defaultRequest:
+          cpu: 500m     -- request
+        max:
+          cpu: "1"      -- limit
+        min:
+          cpu: 100m     -- request
+        type: Container
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+spec:
+  hard:
+    requests.cpu: 4
+        requests.memory: 4Gi
+        limits.cpu: 10
+        limits.memory: 10gi
+67.Service Account
+user           / service account
+used by human  / machines
+ex) It's a simple application built in Python
+is retrive the list of pods on a Kubernetes cluster by sending a request to the Kubernetes API and display it on a webpage. In order for my applicaiton to query the Kubernetes API, it has to be authenticated. For that, we use a service account.
+kubectl create serviceaccount <<account name>>
+When the service account is created, it also creates a token automatically. The service account token is what must be used by external application while authenticating to the Kubernetes API. The token, however, is stored as a secret object
+kubectl describe serviceaccount dashboard-sa
+kubectl describe secret dashboard-sa-token-kbbdm
+This token can then be used as an authentication bearer token while making a REST call to the Kubernetes API
+curl https://192.168.56.70/api -insecure
+     --header "Authorization: Bearer ejxxxxx"
+71.Taints and Tolerations
+1)taint on person
+2.bus's tolerance level on taint
+Person=Node, Bugs=Pods
+Taints and tolerations are used to set restrictions on what pods can be scheduled on a node
+Taints are set on nodes and tolerations are set on pods
+        kubectl taint nodes node-name key=value:<taint-effect>
+        taint-effect: what happens to pods that do not tolerate this taint? NoSchedule, PreferNoSchedule (not guaranteed), NoExecute
+		
+kubectl describe node kubemaster | grep Tainit
+>> Taints:    node-role.kubernetes.io/master:NoSchedule
+
+To remove the taint added by the command above, you can run:
+kubectl taint nodes node1 key1=value1:NoSchedule-
+
+---
+apiVersion:v1
+kind: Pod
+metadata:
+  spec:
+    containers:
+        - name: nginx-container
+          image: nginx
+        tolerations:
+         - key: "app"
+           operator: "Equal"
+           value: "blue"
+           effect: "NoSchedule"
+74.Node Selector Logging
+---
+spec:
+  containers:
+  - name: data-processor
+    image: data-processor
+  nodeSelector:
+    size: Large
+kubectl label nodes <node-name> <label-key>=<label-value>
+75.Node Affinity
+---
+spec:
+  containers:
+  - name: data-processor
+    image: data-processor
+  affinity:
+    nodeAffinity:
+          requiredDuringSchedulingIgnoreDuringExecution:
+            nodeSelectorTerms:
+                - matchExpressions:
+                  - key: size
+                    operator: In  / NotIn / Exists
+                        values:
+                        - Large
+                        - Medium
+2 types:
+requiredDuringSchedulingIgnoreDuringExecution
+prefferedDuringSchedulingIgnoreDuringExecution
+      DuringScheduling / DuringExecution
+type1 Required         / Ingnored
+type2 Preferred        / Ingnored
+kubectl create deployment blue --image=nginx --replicas=3
+83.Multi-container Pods Design Patterns
+1) Co-located containers
+2) Regular Init Containers
+3) Sidecar Containers - is set up like init container where the sidecar starts first, does it's job but instead of ending its run, it continues to run throughout the life cycle of the pod
+---
+spec:
+  containers:
+  - name: myapp-container
+    image: busybox:1.28
+    command: ['sh', '-c', 'echo The app is running! && sleep 3600']
+  initContainers:
+  - name: init-myservice
+    image: busybox:1.28
+    command: ['sh', '-c', "until nslookup myservice.$(cat /var/run/secrets/kubernetes.io/serviceaccount/namespace).svc.cluster.local; do echo waiting for myservice; sleep 2; done"]
+  - name: init-mydb
+    image: busybox:1.28
+    command: ['sh', '-c', "until nslookup mydb.$(cat /var/run/secrets/kubernetes.io/serviceaccount/namespace).svc.cluster.local; do echo waiting for mydb; sleep 2; done"]
+88.Readiness and Liveness Probes
+Pod Status
+Pending- scheduler trys to figure out where to place the pod
+ContainerCreating
+Running
+
+
+Pod Conditions - true/false
+PodScheduled
+Initialized
+ContainersReady
+Ready
+readinessProbe:
+  httpGet:
+    path: /api/ready
+    port: 8080
+  initialDelaySeconds: 10
+  periodSeconds: 5
+  failureThreshold: 8
+
+readinessProbe:
+  tcpSocket:
+    Port: 3306
+
+
+readinessProbe:
+  exec:
+    command:
+      - cat
+      - /app/is_ready
+95. Monitor and Debug Applications
+Metrics server
+Prometheus
+Elastic Stack
+Datadog
+Dynatrace
+
+
+Install metrics server
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+Kubectl top node
+Kubectl top pod
+
+kubectl get pods --selector app=app1
+
+98. Labels, Selectors and Annotations
+Kubectl get pods –selector app=App1
+—
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: frontend
+  labels:
+    app: guestbook
+    tier: frontend
+spec:
+  # modify replicas according to your case
+  replicas: 3
+  selector:
+    matchLabels:
+      tier: frontend
+  template:
+    metadata:
+      labels:
+        tier: frontend
+    spec:
+      containers:
+      - name: php-redis
+        image: us-docker.pkg.dev/google-samples/containers/gke/gb-frontend:v5
+In order to connect the replicaset to the pods, we configure the selector field under the replicaset specification to match the labels defined on the pod
+While labels and selectors are used to group and select objects, annotations are used to record other details for informatory purpose 
+Kubectl get pods –selector env=dev –no-headers | wc -l
+
+
+101. Rolling Updates & Rollbacks in Deployment
+Recreate vs RollingUpdate
+
+Rollout and versioning
+When you first create a deployment it triggers a rollout
+A new rollout creates a new replica set which is recorded as a new deployment revision in the future. 
+Kubectl rollout status deployment/myapp-deployment
+Kubectl rollout history deployment/myapp-deployment
+Kubectl rollout undo deployment/myapp-deployment
+
+
+Deployment strategy: 1. Receate 2. Rolling Update (default)
+Kubectl set image deployment/myapp-deployment \
+                                 nginx=nginx:1.9.1
+
+
+kubectl set image deployment nginx nginx=nginx:1.17 --record
+: will record to rollout history
+kubectl rollout history deployment nginx --revision=3
+kubectl rollout undo deployment nginx --to-revision=1
+
+
+Deployment Strategy: 
+1. Blue-Green Strategy
+Create new deployment and route traffic to new version
+2. Canary Strategy
+Route a small percentage of traffic to version 2
+Label app=frontend, old has version=v1 and new has version=v2
+
+
+
+109. Jobs
+—
+apiVersion: batch/v1
+kind: Job
+metadata:
+    name: math-add-job
+spec: 
+   completions: 3
+    parallelism: 3
+    template:  
+        spec:
+             containers: 
+                  - name: math-add
+                   Image: ubuntu   
+110. CronJob
+—
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+    name: reporting-cron-job
+spec: 
+    schedule: “*/1 * * * *”
+    jobTemplate:  
+spec: 
+   completions: 3
+    parallelism: 3
+    template:  
+        spec:
+             containers: 
+                  - name: math-add
+                   Image: ubuntu   
+113. Network Policies
+Network flows and rules
+User ⇔ (port 80) frontend ⇔ (port 5000) API ⇔ (port 3306) Database
+Ingress traffic                     Egress traffic
+Network security
+The pod should be able to communicate with each other without having to configure any additional settings like routes
+“All Allows” by default
+Allow Ingress traffic from API pod on Port 3306
+—-
+apiVersion: networking.k8s.io/v1
+kind: Network Policy
+Metadata:
+   Name: db-policy
+Spec:
+   podSelector:
+       matchLabels:
+            Role: db
+   policyTypes:
+* Ingress
+   Ingress:
+* from:
+      - podSelector:
+         matchLabels:
+           name: api-pod
+      Ports:
+     - protocols: TCP
+       port: 3306
+	
+
+
+
+115. Ingress Networking
+Ingress helps your users access your application using a single externally accessible URL that you can configure to route traffic to different services within your cluster based on the URL path
+
+
+In order for an Ingress to work in your cluster, there must be an ingress controller running. You need to select at least one ingress controller and make sure it is set up in your cluster. (ex: Nginx ingress controller)
+
+
+An ingress resource is a set of rules and configurations applied on the ingress controller.
+
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ingress-wear
+spec:
+ defaultBackend:
+     Service:
+        Name: wear-service
+         port : 80
+-----
+
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ingress-wear-watch
+Spec:
+rules
+  - http:
+      paths:
+      - path: /testpath
+        pathType: Prefix
+        backend:
+          service:
+            name: test
+            port:
+              number: 80
+
+
+
+
+123. Storage in docker
+Layered architecture
+
+
+1. Volume mount
+Docker volume create data_volume
+/var/lib/docker
+Volumes
+Data_volume
+
+
+* Copy on write
+container layer - Read write 
+Image layers - read only
+
+
+Docker run -v data_volume:/var/lib/mysql mysql
+
+
+2. Bind mount
+Docker run -v /data/mysql:/var/lib/mysql mysql
+
+
+Docker run –mount type=bind, source=/data/mysql, target=/var/lib/mysql mysql
+
+
+Docker storage
+1. Storage drivers - AUFS, ZFS, BTRFS, DEVICE MAPPER, OVERLAY
+2. Volume drivers - default volume driver plugin is local
+* Local, Azure file storage, Convoy, Netapp…so on
+125. Volumes in Kubernetes
+
+
+
+
+
+
+147. Role Based Access Controls
+Kubectl describe pod kube-apiserver-controlplane -n kube-system
+
+
+Checking my access - kubectl auth can-i create deployments
+{ yes }
+Kubectl auth can-i delete nodes
+{ no }
+Kubectl auth can-i create deployments –as dev-user
+{ no }
+Kubectl auth can-i pods –as dev-user –namespace test
+
+
+K get roles -A –no-headers | wc -l
+{ 12 }
+
+
+The roles and rolebindings are namespaced
+
+
+150. Cluster Roles
+kubectl api-resources --namespaced=true
+kubectl api-resources --namespaced=false
+
+
+You can create a cluster role for namespace resources as well.
+When you do that, the user will have access to these resources across all namespaces.
+
+
+153. Admission Controllers
+Kube-apiserver -h | grep enable-admission-plugins
+
+
+Kubectl exec -it kube-apiserver-controlplane -n kube-system – kube-apiserver -h  | grep ‘enable-admission-plugins’
+
+
+159. API Versions
+# preferred version
+Kubectl explain deployment 
+
+
+Kubectl convert -f <old-file> –output-version <new-api>
+Kubectl convert -f nginx.yaml –output-version apps/v1
+
+
+Kubectl api-resources
+
+
+# 
+kubectl proxy 8001&
+Curl localhost:8001/apis/authorization.k8s.io
+{ … }
+
+
+163. Custom resource definition
+
+
+Apiversion: apiextentions.k8s.io/v1
+Kind: CustomResourceDefinition
+167. Helm Introduction
+178. Kustomize Output
+
+
+Kustomize build k8s/
+
+
+Kustomize build k8s/ | kubectl apply -f -
+
+
+Kubectl apply -k k8s/
+
+###
+Useful commands
+
+# kubectl run [pod name] --image=nginx:alpine --dry-run=client -o yaml > [pod name].yaml
+
+# network connection command
+nc -v -z -w 2 secure-service 80
+
+# kubectl get pod --show-labels
+
+# kubectl get netpol default-deny -oyaml > netpol.yaml
+
+# kubectl create cm time-config -n dvl1987 --from-literal=TIME_FREQ=10
+
+# kubectl set image deployment nginx-deploy nginx=nginx:1.17
+
+# kubectl rollout undo deployment nginx-deploy
+
+# kubectl expose deployment <deployment-name> --type=<service-type> --port=<service-port> --target-port=<container-port> --name=<service-name>
+
+# kubectl create deployment <deployment-name> --image=nginx --replicas=2 --dry-run=client -o yaml > <deployment-name>.yaml
+
+# kubectl taint node node01 app_type=alpha:NoSchedule
+
+# kubectl label node node01 app_type=beta
+  kubectl get node node01 --show-labels
+
+# kubectl get pod pod-with-rprobe -oyaml > pod.yaml
+  kubectl replace -f pod.yaml --force
+
+# kubectl create ingress ingress --rule="ckad-mock-exam-solution.com/video*=my-video-service:8080" --dry-run=client -oyaml > ingress.yaml
+
+Ultimate Certified Kubernetes Application Developer (CKAD)
+Mock Exam Series
+
+=======
+The Certified Kubernetes Application Developer (CKAD) exam tests your ability to design, build, configure, and expose applications on Kubernetes. It is a 100% hands-on, performance-based exam lasting 2 hours.
+
+The CKAD curriculum is broken down into five main domains:
+
+1. Application Design and Build (20%)
+Define, build, and modify container images: Craft efficient Dockerfiles / Containerfiles and handle multi-stage builds.
+
+Jobs and CronJobs: Schedule batch workloads and recurring tasks in Kubernetes.
+
+Multi-Container Pod Patterns: Understand sidecar, adapter, and ambassador patterns to extend application functionality.
+
+Init Containers: Implement initialization logic that runs before main application containers start.
+
+2. Application Deployment (20%)
+Deployments & Rolling Updates: Create deployments, perform zero-downtime rolling updates, and execute rollbacks.
+
+Helm Package Manager: Use Helm to search, install, upgrade, and manage Kubernetes applications using charts and custom values.
+
+Custom Resource Definitions (CRDs): Understand how custom resources extend the Kubernetes API and how to interact with them.
+
+Deployment Strategies: Implement blue-green and canary deployment patterns.
+
+3. Application Environment, Configuration and Security (25%)
+ConfigMaps & Secrets: Inject non-sensitive configuration data and sensitive credentials into containers via environment variables or volume mounts.
+
+ServiceAccounts & Security Contexts: Define pod/container-level security privileges (e.g., non-root user execution, read-only root filesystem) and assign identity via ServiceAccounts.
+
+Resource Requirements & Limits: Define CPU and memory requests and limits to ensure efficient cluster scheduling.
+
+Authentication & Authorization: Understand Role-Based Access Control (RBAC) basics as applied to application workloads.
+
+4. Application Observability and Maintenance (15%)
+Health Probes: Configure livenessProbe, readinessProbe, and startupProbe (HTTP, TCP, or Exec) to monitor application state.
+
+Logging & Debugging: Access container logs using kubectl logs (including multi-container pods) and debug failing pods or misconfigured resources.
+
+Monitoring: Monitor cluster and pod metrics (e.g., using kubectl top).
+
+5. Services and Networking (20%)
+Services: Expose applications internally or externally using ClusterIP, NodePort, and LoadBalancer service types.
+
+Ingress & Ingress Controllers: Configure Ingress resources to route HTTP/HTTPS traffic to internal services using host- or path-based rules.
+
+NetworkPolicies: Restrict or allow network traffic between pods, namespaces, or IP blocks (ingress and egress filtering).
+
+Key Exam Tips
+Speed is critical: Get comfortable using kubectl imperative commands (kubectl create, kubectl run, --dry-run=client -o yaml) to quickly generate YAML templates rather than writing them from scratch.
+
+Documentation allowance: You are allowed to access the official Kubernetes documentation (kubernetes.io/docs) during the exam, so knowing how to search for YAML snippets fast is essential.
+
+=======

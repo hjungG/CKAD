@@ -1,0 +1,180 @@
+Kubernetes for the Absolute Beginners - Hands-on		
+section2: Kubernetes Overview
+	Containers	Hardware - OS kernel - Software
+		OS (ubuntu) - Docker - Containers (Additional software) ex) ubuntu, fedora, Suse, CentOS
+	Container Orchestration	
+		applications, database, messaging services or other backend services
+		scale up and down
+		The whole process of automatically deploying and managing containers is known as container orchestration
+		in a clustered environment
+		ex) Docker Swam, Kubernetes, MESOS
+	Kubernetes Architecture	
+		Nodes (worker nodes) - node is a mchine, physical or virtual, on
+		which Kubernetes is installed
+		A node is a worker machine and that is where containers will be launched by Kubernetes
+		A cluster is a set of nodes grouped together, in case failure, application still accessible from the other nodes
+		Master - Managing the cluster, store information about members of the cluster stored, monitor nodes, 
+		 - API server : acts as the frontend for K8s
+		 - etcd is distributed, reliable key value store used by K8s to store all data used to manage the cluster
+		 - Scheduler is responsible for distributing work or containers across multiple nodes
+		 - Controllers are the brain behind orchestration, responsible for noticing and responding when nodes, containers, or endpoints goes down. 
+		 - Container runtime is the underlying software that is used to run containers (ex, Docker)
+		 - kublet is the agent that runs on each node in the cluster		 
+	Container-D
+		docker vs container-d
+		comes with ctl. Others like nerdctl, crictl available
+	Pods
+		Kubernetes does not deploy containers directly on the worker nodes. The containers are encapsulated into a Kubernetes object known as pods
+		A pod is single instance of an application. A pod is the smallest object that you can create in Kubernetes
+	YAML
+		A YAML file is used to represent configuration data
+		Key-Value Pair
+			Fruit: Apple
+			Vegetable: Carrot
+		Array/Lists
+			Fruit:
+			- 	Orange
+			-	Apple
+  		Dictionary/Map
+			Banana:
+				Calories: 105
+				Fat: 0.4 g
+	YAML in Kubernetes
+		apiVersion: v1 or apps/v1
+		kind: Pod
+		metadata:
+		  name: myapp-pod
+		  labels:
+		      app: myapp
+              type: front-end			  
+		spec:
+		  containers:
+			- name: nginx-container
+			  image:nginx
+			  
+	Replication Controllers => replicaset
+		kubectl get replicationcontroller
+		Replication Controllers (old) -> Replicaset (new)
+    = = = = = = =
+        apiVersion: apps/v1
+        kind: ReplicaSet
+        metadata:
+          name: frontend
+          labels:
+            app: mywebsite
+            tier: frontend
+        spec:
+          replicas: 4
+          template:
+            metadata:
+              name: myapp-pod
+              labels:
+                app: myapp
+            spec:
+              containers:
+                - name: nginx
+                  image: nginx
+          selector:
+             matchLabels:
+               app: myapp
+	= = = = = = =	
+	The selector is one of the major differences between ReplicationController and replicaset
+	    selector:
+		   matchLabels:
+		      type: front-end	
+	Labels and Selectors
+	How do we update our replica set to scale to six replicas?
+	1. update the number of replicas in the definition file to 6 and then run the kubectl apply
+	2. kubectl scale --replicas=6 -f replicaset-definition.yaml
+	3. kubectl scale --replicas=6 replicaset myapp-replicaset
+	
+	kubectl replace -f replicaset-definition.yaml (replace or update the replica set)
+	kubectl edit replicaset myapp-replicaset (created by kubernetes in memory)	
+	kubectl explain replicaset
+
+    Deployment : kind is only change from replicaset
+	Deployments - Update and Rollback
+	We run kubectl apply command to apply the changes, A new rollout is triggered and new revision of the deployment is created
+	Another way: kubectl set image deployment/myapp-deployment \
+	             nginx=nginx:1.9.1
+    Recreate vs rolling update strategies
+	kubectl rollout undo deployment myapp-deployment  (roll back)
+	commands:
+		Create: kubectl create -f deployment-definition.yaml
+		Get: kubectl get deployments
+		Update: kubectl apply -f deployment-definition.yaml
+				kubectl set image deployment/myapp-deployment nginx=nginx:1.9.1
+		Status: kubectl rollout status deployment/myapp-deployment
+				kubectl rollout history deployment/myapp-deployment
+		Rollback: kubectl rollout undo deployment/myapp-deployment	
+	(To record the changes in the rollout history) kubectl create -f deployment-definition.yaml --record
+	Networking in Kubernetes
+		All containers/pods can communicate to one another with NAT
+		All nodes can communicate with all containers and vice versa without NAT
+	Service 
+	- Kubernetes services enable communicate between various components within and outside of the application
+	- Kubernetes services helps us connect applications together with other applications or users
+	1) Nodeport (30000 - 32767)
+	   curl http://192.168.1.2:30008 --
+	   30008 in nodeport --- service port 80 -- pod target port 80 
+	2) ClusterIP
+	3) LoadBalancer
+	apiVersion: v1
+	kind: Service
+	metadata:
+	   name: my-service	
+	spec:
+	   type: NodePort
+	   ports:
+	    - targetPort: 80
+		 *port: 80
+		  nodePort: 30008
+	   selector:
+	      app: myapp
+		  type: front-end
+	-NodePort:
+	Node port where the service makes an internal pod accessible on a port on the node
+	In case we have multiple similiar pods running out web application
+	They all have the same labels with a key app and set to a value of my app
+	The same label is used as a selector during the creating of the service.
+	The service then automatically selects all the three pods as endpoints to forward the external requests coming from the user.
+	When the pods are distributed across multiple nodes, in this case, we have the web application on pods on seperate nodes in the cluster. When we create a service without us having to do any additional configuration. Kubernetes automatically create a service that spans across all the nodes in the cluster and maps the target port to the same node port on all the nodes in the cluster.
+    -CluserIP:
+	The service create a virtual IP inside the cluster to enable communication between different services, such as a set of front end servers to a set of back end servers
+	The web front end server needs to communicate to the back end servers, and the backend servers need to communicate to the database as well as the Redis services.
+	apiVersion: v1
+	kind: Service
+	metadata:
+	   name: back-end
+	spec:
+	   type: ClusterIP
+	   ports:
+	    - targetPort: 80
+		  port: 80
+	   selector:
+	      app: myapp
+		  type: back-end
+	-LoadBalancer
+	It provisions a load balancer for our application in supported cloud providers. A good example of that would be to distribute load across the different web servers in your front end tier.
+	http://example-vote.com -> http://192.168.56.70:31061 ...
+	http://example-result.com 	
+	apiVersion: v1
+	kind: Service
+	metadata:
+	   name: myapp-service
+	spec:
+	   type: LoadBalancer
+	   ports:
+	    - targetPort: 80
+		  port: 80
+		  nodePort: 30008
+    Microservices
+		docker run -d --name=redis redis
+		docker run -d --name=db postgres:9.4
+		docker run -d --name=vote -p 5000:80 --link redis:redis voting-app
+		docker run -d --name=result -p 5001:80 --link db:db result-app
+		docker run -d --name=worker --link db:db --link redis:redis worker
+	So a service is only required if the application has some kind of process or database service or web
+    Demo lecture manifest files:
+	https://github.com/kodekloudhub/example-voting-app/tree/master/k8s-specifications	
+	

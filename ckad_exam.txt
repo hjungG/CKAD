@@ -1,0 +1,62 @@
+kubectl Quick Reference
+https://kubernetes.io/docs/reference/kubectl/quick-reference/
+
+Mock Exam Series
+https://learn.kodekloud.com/learn/courses/ultimate-certified-kubernetes-application-developer-ckad-mock-exam-series
+
+
+Useful discussion
+
+Passed CKAD Exam - 2nd Attempt (88%) - question and some tips 
+https://www.reddit.com/r/ckad/comments/1mi9o1j/passed_ckad_exam_2nd_attempt_88_question_and_some/
+
+
+Docker
+
+image: vm template
+container : running instances
+
+docker ps
+docker ps -a
+docker stop <name>
+docker rm  <name>
+
+docker images
+docker rmi
+
+docker run alpine sleep 10
+docker run -d nginx  (running nginx in backgroud)
+docker pull <image name>  --> only download not running
+docker exec <name> cat /etc/hosts
+
+docker rm <name or id from ps -a>
+docker rmi <name or id of image>
+
+docker system prune  (clear out system)
+
+docker container ls == docker ps
+docker container stop <container-id>
+
+docker container stop $(docker container ls -aq)
+docker container rm $(docker container ls -aq)
+
+docker image rm $(docker image ls -aq)
+or
+docker rmi $(docker images -aq)
+
+docker run -d --name webapp nginx:1.28-alpine
+(-d run container in background and print container ID)
+
+docker run -p 80:5000 kodekloud/webapp
+
+docker run -v /opt/datadir:/var/lib/mysql mysql
+docker run --mount type=bind, source=/opt/datadir,target=/var/lib/mysql mysql
+
+docker inspect minikube  (to see detail about container)
+
+docker logs 35505
+
+
+
+
+
